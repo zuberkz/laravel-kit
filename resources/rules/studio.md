@@ -11,11 +11,17 @@ The kit also holds the arch tests (`tests/Arch/KitArchTest.php`), `pint.json`, t
 
 ## Checks are part of the build
 
-Every push runs the checks in GitHub Actions before the deploy: `pint --test`, Larastan
-(`phpstan.neon`), Pest with the architecture tests in `tests/Arch`. A failed check stops the
+Every push runs the checks in GitHub Actions before the deploy: `composer audit`, `pint --test`,
+Larastan (`phpstan.neon`), Pest with the architecture tests in `tests/Arch`. A failed check stops the
 deploy — read the failing step, fix the code, push again. Never weaken a check, an arch rule or
 the Larastan level to get green, and never add a `@phpstan-ignore` or a baseline: fix the code.
 Pint only on the files you changed: `vendor/bin/pint <files>`.
+
+**Start every task with `composer audit`** in the container. New advisories appear daily, and
+`composer audit` stops the deploy even when the change itself is unrelated. If it finds anything,
+update the affected packages first (`composer update <vendor>/* -W`), run the tests and commit it
+separately as `fix(deps): …` before the task's own commits — otherwise the task's push is not
+deployed.
 
 ## Laravel Boost (MCP)
 
