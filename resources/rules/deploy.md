@@ -19,6 +19,10 @@ paths:
 - `bootstrap/cache` is uploaded with `vendor`: `composer install --no-dev` in Actions builds the
   package manifest for exactly that `vendor`, and `rsync --delete` removes stale caches. Excluding
   it once left a manifest pointing at a removed package, and artisan could not start.
+- rsync runs in two passes: first new and changed files without `vendor/composer`,
+  `vendor/autoload.php` and `bootstrap/cache`, with no deletion; then everything with `--delete`.
+  In one pass the new autoloader arrived before the packages it requires, and the site answered
+  500 until the copy finished.
 - On the server, in this order: `git reset --hard origin/main` → `composer install --no-dev
   --optimize-autoloader` → assets in place → `migrate --force` → `optimize:clear` → `optimize` →
   `queue:restart` → clear the response cache if the site uses it.
