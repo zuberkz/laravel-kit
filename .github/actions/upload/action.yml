@@ -49,6 +49,13 @@ runs:
                     --exclude=/public/storage --exclude=/public/.well-known/)
                 for path in $RSYNC_EXCLUDE; do excludes+=("--exclude=/${path#/}"); done
 
+                # Два прохода, чтобы сайт не падал на время копирования. Первый — новые и изменённые файлы
+                # без автозагрузчика composer и манифеста пакетов и без удаления: старый автозагрузчик ещё
+                # работает, а нужные новому пакеты уже на месте. Второй — автозагрузчик, bootstrap/cache и
+                # удаление лишнего. В один проход rsync мог заменить vendor/composer раньше пакетов, и до
+                # конца копирования сайт отвечал 500 (нет файла, который требует новый автозагрузчик).
+                rsync -az "${excludes[@]}" --exclude=/vendor/composer/ --exclude=/vendor/autoload.php \
+                    --exclude=/bootstrap/cache/ -e "$SSH" ./ "$SSH_USER@$SSH_HOST:$APP_DIR/"
                 rsync -az --delete "${excludes[@]}" -e "$SSH" ./ "$SSH_USER@$SSH_HOST:$APP_DIR/"
 
                 # Структура storage нужна на новом сервере, но существующие файлы не трогаем
