@@ -13,7 +13,7 @@ use Zuber\Kit\Modules\Seo\Services\SitemapService;
 
 /**
  * robots.txt, sitemap.xml и llms.txt из разделов с тегом SitemapSourceInterface::TAG, noindex вне прода,
- * IndexNow: файл ключа и отправка изменённых адресов раз в час на проде.
+ * IndexNow: файл ключа и отправка изменённых адресов каждые 10 минут на проде.
  */
 final class SeoServiceProvider extends ServiceProvider
 {
@@ -43,7 +43,7 @@ final class SeoServiceProvider extends ServiceProvider
 
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule) use ($config): void {
             if (filled($config->get('kit.seo.indexnow_key')) && $this->app->isProduction()) {
-                $schedule->command(IndexNowCommand::class)->hourly()->withoutOverlapping();
+                $schedule->command(IndexNowCommand::class)->everyTenMinutes()->withoutOverlapping();
             }
         });
     }

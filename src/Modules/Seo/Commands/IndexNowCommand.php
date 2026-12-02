@@ -8,14 +8,14 @@ use Zuber\Kit\Modules\Seo\Services\IndexNowService;
 
 /**
  * Отправка адресов в IndexNow. Без аргументов — адреса sitemap, изменённые за --since минут (так её
- * раз в час запускает планировщик на проде); --all — весь sitemap один раз после подключения.
+ * каждые 10 минут запускает планировщик на проде, окно шире — правка на стыке запусков не теряется); --all — весь sitemap один раз после подключения.
  */
 final class IndexNowCommand extends Command
 {
     protected $signature = 'kit:indexnow
         {urls?* : Полные адреса страниц сайта}
         {--all : Все адреса sitemap}
-        {--since=65 : Адреса sitemap, изменённые за столько минут}';
+        {--since=15 : Адреса sitemap, изменённые за столько минут}';
 
     protected $description = 'Сообщить Bing, Яндексу и другим поисковикам об изменённых страницах (IndexNow)';
 

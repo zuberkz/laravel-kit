@@ -41,8 +41,8 @@ paths:
   does not take part. A site turns it on with a key: `INDEXNOW_KEY` (8–128 latin letters, digits and
   dashes, `openssl rand -hex 16`) passed as `kit.seo.indexnow_key` in its `config/kit.php`. The kit
   serves the key file `/{key}.txt` (also for a site with its own sitemap, `kit.seo.routes = false`)
-  and in production runs `kit:indexnow` hourly: the sitemap urls whose `lastModified` falls into the
-  last hour. So a source passes the record's `updated_at`, not a date without time, and a site with
+  and in production runs `kit:indexnow` every 10 minutes: the sitemap urls whose `lastModified`
+  falls into the last 15 minutes. So a source passes the record's `updated_at`, not a date without time, and a site with
   its own sitemap still registers its sections as `SitemapSourceInterface` sources — IndexNow reads
   only them. After turning it on, send the whole sitemap once: `php artisan kit:indexnow --all`;
   one page — `php artisan kit:indexnow https://site/page`. The very first submission may get 403

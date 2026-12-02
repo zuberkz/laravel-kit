@@ -19,7 +19,8 @@ beforeEach(function (): void {
         public function urls(): iterable
         {
             yield new SitemapUrlData('/');
-            yield new SitemapUrlData('/blog/new', Carbon::now()->subMinutes(10));
+            yield new SitemapUrlData('/blog/new', Carbon::now()->subMinutes(5));
+            yield new SitemapUrlData('/blog/earlier', Carbon::now()->subMinutes(40));
             yield new SitemapUrlData('/blog/old', Carbon::now()->subDays(3));
         }
     });
@@ -41,7 +42,7 @@ it('hides the key file when IndexNow is switched off', function (): void {
     $this->get('/kit-test-indexnow-key.txt')->assertNotFound();
 });
 
-it('submits the sitemap urls changed in the last hour with the key location', function (): void {
+it('submits the sitemap urls changed in the last 15 minutes with the key location', function (): void {
     Http::fake([INDEXNOW_ENDPOINT => Http::response(null, 202)]);
 
     $this->artisan('kit:indexnow')
@@ -61,7 +62,7 @@ it('submits the whole sitemap or the given urls', function (): void {
     $this->artisan('kit:indexnow', ['--all' => true])->assertSuccessful();
     $this->artisan('kit:indexnow', ['urls' => ['https://example.kz/contacts']])->assertSuccessful();
 
-    Http::assertSent(fn (Request $request): bool => $request['urlList'] === ['https://example.kz', 'https://example.kz/blog/new', 'https://example.kz/blog/old']);
+    Http::assertSent(fn (Request $request): bool => $request['urlList'] === ['https://example.kz', 'https://example.kz/blog/new', 'https://example.kz/blog/earlier', 'https://example.kz/blog/old']);
     Http::assertSent(fn (Request $request): bool => $request['urlList'] === ['https://example.kz/contacts']);
 });
 
@@ -89,9 +90,9 @@ it('refuses to run without a key', function (): void {
     Http::assertNothingSent();
 });
 
-it('schedules the submission hourly in production only', function (): void {
+it('schedules the submission every 10 minutes in production only', function (): void {
     $scheduled = fn (): bool => collect(app(Schedule::class)->events())
-        ->contains(fn (Event $event): bool => str_contains((string) $event->command, 'kit:indexnow') && $event->expression === '0 * * * *');
+        ->contains(fn (Event $event): bool => str_contains((string) $event->command, 'kit:indexnow') && $event->expression === '*/10 * * * *');
 
     expect($scheduled())->toBeFalse();
 
