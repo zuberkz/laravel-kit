@@ -37,6 +37,15 @@ paths:
 - Addresses: short, latin, hyphenated slugs (`/services/business-card`), no `.html`, no
   transliteration noise. A changed address gets a 301 from the old one (a redirects table checked
   by middleware before the 404); old URLs of a migrated site are mapped once and kept.
+- IndexNow tells Bing, Yandex and the other participants about changed pages within minutes; Google
+  does not take part. A site turns it on with a key: `INDEXNOW_KEY` (8–128 latin letters, digits and
+  dashes, `openssl rand -hex 16`) passed as `kit.seo.indexnow_key` in its `config/kit.php`. The kit
+  serves the key file `/{key}.txt` (also for a site with its own sitemap, `kit.seo.routes = false`)
+  and in production runs `kit:indexnow` hourly: the sitemap urls whose `lastModified` falls into the
+  last hour. So a source passes the record's `updated_at`, not a date without time, and a site with
+  its own sitemap still registers its sections as `SitemapSourceInterface` sources — IndexNow reads
+  only them. After turning it on, send the whole sitemap once: `php artisan kit:indexnow --all`;
+  one page — `php artisan kit:indexnow https://site/page`. No own IndexNow code in a site.
 - Images have meaningful `alt`; the first-screen image is not lazy (rule `media.md`).
 - Tests: every public page — status 200, its `<title>`, one `<h1>`, canonical on `APP_URL`; the
   sitemap and `llms.txt` list every published record and nothing unpublished.

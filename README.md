@@ -14,6 +14,7 @@
 | Права из `PermissionEnum`, роли по умолчанию из `RoleEnum` | `src/Modules/Access` | команда `kit:sync-roles`, её запускает общий деплой |
 | Заголовки безопасности, `noindex` вне прода | `src/Modules/Security`, `src/Modules/Seo` | глобальные middleware, сами |
 | `robots.txt`, `sitemap.xml`, `llms.txt`, `canonical_url()` | `src/Modules/Seo` | маршруты кита; разделы sitemap и llms.txt — классы проекта с тегом |
+| IndexNow: изменённые страницы — в Bing и Яндекс | `src/Modules/Seo` | ключ `kit.seo.indexnow_key`, раз в час на проде по разделам sitemap |
 | Защита форм от спама | `src/Modules/Spam` | `HoneypotField` в схеме + трейт `UsesSpamProtection` |
 | Поля `PhoneInput` (+7) и `SearchInput` | `src/Core/Filament/Forms/Fields` | в схемах Filament |
 | Конструктор страниц: блоки, общие блоки, шапка и подвал, черновики | `src/Modules/Pages` | `kit.pages.enabled`, `Route::kitPages()`, `PagesPlugin`, миграции `--tag=kit-pages-migrations` |

@@ -24,10 +24,13 @@ return [
         'min_seconds' => 3,
     ],
 
-    // robots.txt, sitemap.xml и llms.txt из маршрутов кита; disallow — дополнительные закрытые пути на проде
+    // robots.txt, sitemap.xml и llms.txt из маршрутов кита; disallow — дополнительные закрытые пути на проде.
+    // indexnow_key — ключ IndexNow (8–128 латинских букв, цифр и дефисов: openssl rand -hex 16): на проде раз в
+    // час адреса sitemap, изменённые за этот час, уходят в Bing, Яндекс и других участников; null — выключено
     'seo' => [
         'routes' => true,
         'robots_disallow' => [],
+        'indexnow_key' => null,
     ],
 
     // Конструктор страниц (enabled — проект его подключил): blocks — null (классы из app/Blocks) или

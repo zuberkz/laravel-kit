@@ -73,6 +73,7 @@ abstract class TestCase extends Orchestra
     {
         $app['config']->set('auth.providers.users.model', User::class);
         $app['config']->set('database.default', 'testing');
+        $app['config']->set('kit.seo.indexnow_key', 'kit-test-indexnow-key');
         $app['config']->set('kit.access.roles', RoleEnum::class);
         $app['config']->set('kit.access.permissions', PermissionEnum::class);
         $app['config']->set('kit.pages', [
