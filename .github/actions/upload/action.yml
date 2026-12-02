@@ -22,11 +22,17 @@ inputs:
 runs:
     using: composite
     steps:
-        # На сервер — без dev-пакетов: там не нужны ни composer, ни доступ к Packagist
+        # На сервер — без dev-пакетов: там не нужны ни composer, ни доступ к Packagist.
+        # Суффикс автозагрузчика — постоянный для репозитория: по умолчанию composer берёт его из хэша
+        # composer.lock, и при обновлении пакетов новый vendor/autoload.php ищет класс
+        # ComposerAutoloaderInit<суффикс>, которого в старом vendor/composer нет, — пока rsync не докопирует,
+        # сайт отвечает 500. На хэш composer.lock (content-hash) эта настройка не влияет.
         -   name: Install PHP dependencies
             if: hashFiles('composer.json') != ''
             shell: bash
-            run: composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist
+            run: |
+                composer config autoloader-suffix "$(printf '%s' "$GITHUB_REPOSITORY" | md5sum | cut -c1-16)"
+                composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist
 
         -   name: Upload to server
             shell: bash

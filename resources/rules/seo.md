@@ -45,7 +45,9 @@ paths:
   last hour. So a source passes the record's `updated_at`, not a date without time, and a site with
   its own sitemap still registers its sections as `SitemapSourceInterface` sources — IndexNow reads
   only them. After turning it on, send the whole sitemap once: `php artisan kit:indexnow --all`;
-  one page — `php artisan kit:indexnow https://site/page`. No own IndexNow code in a site.
+  one page — `php artisan kit:indexnow https://site/page`. The very first submission may get 403
+  while the search engine has not fetched the key file yet: repeat it in a minute. No own IndexNow
+  code in a site.
 - Images have meaningful `alt`; the first-screen image is not lazy (rule `media.md`).
 - Tests: every public page — status 200, its `<title>`, one `<h1>`, canonical on `APP_URL`; the
   sitemap and `llms.txt` list every published record and nothing unpublished.

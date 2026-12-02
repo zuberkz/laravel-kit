@@ -23,6 +23,10 @@ paths:
   `vendor/autoload.php` and `bootstrap/cache`, with no deletion; then everything with `--delete`.
   In one pass the new autoloader arrived before the packages it requires, and the site answered
   500 until the copy finished.
+- The autoloader suffix is fixed per repository (`composer config autoloader-suffix` before
+  `composer install` in Actions). By default composer derives it from the `composer.lock` hash, so
+  after a package update the new `vendor/autoload.php` looked for a `ComposerAutoloaderInit…` class
+  the old `vendor/composer` did not have, and the site answered 500 for a few seconds.
 - On the server, in this order: `git reset --hard origin/main` → `composer install --no-dev
   --optimize-autoloader` → assets in place → `migrate --force` → `optimize:clear` → `optimize` →
   `queue:restart` → clear the response cache if the site uses it.
