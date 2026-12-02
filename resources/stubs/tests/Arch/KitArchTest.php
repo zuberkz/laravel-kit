@@ -253,6 +253,23 @@ test('the application throws only its own exceptions', function (): void {
     expect($violations)->toBeEmpty();
 });
 
+/*
+ * Свойства конструктора DTO с атрибутами валидации разделяются пустой строкой: сплошной список
+ * атрибутов и свойств читается как каша. Pint пустые строки в списке аргументов не проверяет.
+ */
+test('data constructor properties with attributes are separated by a blank line', function (): void {
+    $directory = dirname(__DIR__, 2) . '/app/Data';
+
+    $violations = collect(is_dir($directory) ? Finder::create()->files()->name('*.php')->in($directory) : [])
+        ->filter(fn (SplFileInfo $file): bool => collect(preg_match_all('/function __construct\((.*?)\n\s*\)/s', $file->getContents(), $matches) ? $matches[1] : [])
+            ->contains(fn (string $parameters): bool => str_contains($parameters, '#[') && preg_match('/^[^#\n]*\$\w+[^\n]*,\n[ \t]*[^\s)]/m', $parameters) === 1))
+        ->map(fn (SplFileInfo $file): string => 'app/Data/' . $file->getRelativePathname())
+        ->values()
+        ->all();
+
+    expect($violations)->toBeEmpty();
+});
+
 /**
  * Классы пространства имён App\… с суффиксом: файлы читаются до загрузки приложения.
  *

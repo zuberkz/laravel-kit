@@ -19,7 +19,10 @@ paths:
   `#[Regex(...)]`, `#[Between(1, 10)]`, `#[In(...)]`, `#[Enum(StatusEnum::class)]`, imported from
   `Spatie\LaravelData\Attributes\Validation\`. `required`, `nullable`, the type and the boolean
   rule are inferred from the PHP type: `string $name` is required, `?string $email = null` is
-  optional. `rules()` only for what attributes cannot express (`'items.*' => [...]`,
+  optional.
+- When the constructor has attributes, every property with its attributes is separated by a blank
+  line (example below): a solid list of attributes and properties reads as a mess. Pint does not
+  check blank lines in an argument list, the arch test `KitArchTest` does. `rules()` only for what attributes cannot express (`'items.*' => [...]`,
   `required_without`).
 - **Every form and every endpoint has its own `*RequestData`**, even when the fields coincide
   today: contracts change independently.
@@ -46,10 +49,13 @@ final class OrderRequestData extends Data
     public function __construct(
         #[Max(100)]
         public string $name,
+
         #[Regex('/^\+?[0-9\s()-]{7,20}$/'), Max(20)]
         public string $phone,
+
         #[Email, Max(255)]
         public ?string $email = null,
+
         #[Max(2000)]
         public ?string $comment = null,
     ) {}
