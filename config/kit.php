@@ -16,7 +16,7 @@ return [
         'enabled' => true,
         'frame_options' => 'SAMEORIGIN',
         'referrer_policy' => 'strict-origin-when-cross-origin',
-        'permissions_policy' => 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()',
+        'permissions_policy' => 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
     ],
 
     // Публичные формы: заполненная быстрее этого форма — бот
