@@ -23,7 +23,9 @@ final readonly class IndexNowClient
     public function submit(string $host, string $key, string $keyLocation, array $urls): void
     {
         try {
-            Http::acceptJson()->timeout(30)->post(self::ENDPOINT, [
+            // Только IPv4: api.indexnow.org отдаёт и AAAA-запись, а на хостинге с неработающим IPv6
+            // соединение висело до таймаута — отправка падала, хотя по IPv4 сервис отвечает сразу
+            Http::acceptJson()->timeout(30)->withOptions(['force_ip_resolve' => 'v4'])->post(self::ENDPOINT, [
                 'host' => $host,
                 'key' => $key,
                 'keyLocation' => $keyLocation,
