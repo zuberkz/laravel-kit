@@ -16,7 +16,9 @@ return [
         'enabled' => true,
         'frame_options' => 'SAMEORIGIN',
         'referrer_policy' => 'strict-origin-when-cross-origin',
-        'permissions_policy' => 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+        // Камера, микрофон, геолокация и оплата — только для страниц самого сайта (QR-сканер, карта),
+        // встроенные чужие iframe их не получают; сайту без них можно закрыть совсем: camera=()
+        'permissions_policy' => 'camera=(self), microphone=(self), geolocation=(self), payment=(self), usb=()',
     ],
 
     // Публичные формы: заполненная быстрее этого форма — бот

@@ -12,7 +12,7 @@ it('adds the security headers to every response', function (): void {
         ->assertHeader('X-Content-Type-Options', 'nosniff')
         ->assertHeader('X-Frame-Options', 'SAMEORIGIN')
         ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
-        ->assertHeader('Permissions-Policy', config('kit.security_headers.permissions_policy'))
+        ->assertHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(self), payment=(self), usb=()')
         ->assertHeaderMissing('Strict-Transport-Security');
 });
 

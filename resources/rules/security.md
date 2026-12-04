@@ -22,9 +22,11 @@ paths:
 ## Headers and transport
 - Security headers come from the kit on every response (a global middleware):
   `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`,
-  `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` that disables camera,
-  microphone, geolocation, payment. A site that needs one of them (a map with geolocation) changes
-  `security_headers` in `config/kit.php`; never a second middleware with the same headers.
+  `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` that gives camera,
+  microphone, geolocation and payment to the site's own pages only (`camera=(self)`, …) — a QR
+  scanner or a map works out of the box, an embedded third-party iframe gets none of them — and
+  disables USB. A site that uses none of them may close them completely (`camera=()`) in
+  `security_headers` of its `config/kit.php`; never a second middleware with the same headers.
 - `Strict-Transport-Security` is the hosting's job, not the code's: the HSTS setting of the site in
   ISPmanager (on for every site, `isp-create-site` turns it on). The application never sends it —
   a second header from the code only duplicates the panel's. A `Content-Security-Policy` once the list of third-party scripts (analytics,
