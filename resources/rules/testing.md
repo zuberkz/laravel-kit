@@ -40,8 +40,13 @@ paths:
   admin panel gets feature tests only.
 
 ## Browser tests (when the site adds them)
-- Pest 4 Browser in `tests/Browser` (testsuite `Browser`), run in a separate Docker service and a
-  separate workflow, not in the deploy. Run `npm run build` before a local run.
+- Pest 4 Browser in `tests/Browser` (testsuite `Browser`), run locally in a separate Docker
+  service. Never in the deploy: the suite stays out of `defaultTestSuite` in `phpunit.xml`, so the
+  deploy's `php artisan test` skips it, and the deploy's `paths-ignore` lists `tests/Browser/**`.
+- The site's `browser-tests.yml` workflow is **off**: `workflow_dispatch` only, started by hand —
+  never a push, pull request or schedule trigger (Actions minutes).
+- Locally run only the browser tests of what the task built or changed, directly or through shared
+  code (a file or `--filter`), not the whole suite. Run `npm run build` before a local run.
 - For every screen: a smoke check (`assertNoSmoke`) under every role, the main scenario by
   clicks, mobile and dark theme.
 - Pin Playwright to the version the plugin was built with
