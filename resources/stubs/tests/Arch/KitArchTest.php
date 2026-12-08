@@ -274,6 +274,30 @@ test('the application never forces the url scheme', function (): void {
 });
 
 /*
+ * OAuth для MCP-коннекторов: клиента регистрирует кто угодно и под любым именем. Регистрация — своим
+ * маршрутом с лимитом (у пакета он без throttle), redirect — только на домены коннекторов из
+ * config/mcp.php: по умолчанию пакет разрешает '*', и клиент «Claude» с чужим адресом получил бы
+ * токен админа, одобрившего его по ссылке.
+ */
+test('mcp oauth registration is rate limited and redirects only to known connectors', function (): void {
+    $root = dirname(__DIR__, 2);
+    $routes = is_file($root . '/routes/ai.php') ? (string) file_get_contents($root . '/routes/ai.php') : '';
+
+    if (! str_contains($routes, 'Mcp::oauthRoutes(')) {
+        expect(true)->toBeTrue();
+
+        return;
+    }
+
+    $config = is_file($root . '/config/mcp.php') ? (string) file_get_contents($root . '/config/mcp.php') : '';
+
+    expect($routes)->toMatch('/Mcp::oauthRoutes\([^)]*registration:\s*false/')
+        ->and($routes)->toMatch('/oauth\/register.*?throttle:/s')
+        ->and($config)->toContain('redirect_domains')
+        ->and($config)->not->toMatch("/'redirect_domains'\s*=>\s*\[[^\]]*'\*'/s");
+});
+
+/*
  * Свойства конструктора DTO с атрибутами валидации разделяются пустой строкой: сплошной список
  * атрибутов и свойств читается как каша. Pint пустые строки в списке аргументов не проверяет.
  */

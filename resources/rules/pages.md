@@ -86,10 +86,23 @@ and the slots `header`, `footer`; it renders the meta tags, `CanonicalUrlSupport
   claude.ai connectors and the permission that manages pages:
 
   ```php
-  Mcp::oauthRoutes();
+  // Регистрация клиента — своим маршрутом с лимитом: у пакета он без throttle
+  Mcp::oauthRoutes(registration: false);
+  Route::post('oauth/register', OAuthRegisterController::class)
+      ->middleware('throttle:10,1')
+      ->name('mcp.oauth.register');
+
   Mcp::web('/mcp/pages', PagesServer::class)
       ->middleware(['auth:api', 'can:' . PermissionEnum::MANAGE_PAGES->value, 'throttle:60,1']);
   ```
+- **Anyone can register an OAuth client** (the MCP protocol requires it) and give it any name. So:
+  `config/mcp.php` limits `redirect_domains` to the connectors the site serves
+  (`https://claude.ai/`, `https://claude.com/`, `http://localhost` for Claude Code), never `'*'` —
+  the package default; registration is rate limited; the consent screen shows the host the code
+  goes to, not only the client name; Passport tokens are short-lived
+  (`Passport::tokensExpireIn`, `refreshTokensExpireIn`). Otherwise a client named "Claude" with a
+  foreign redirect, approved by an admin from a link, gets a token with the admin's rights.
+  `KitArchTest` checks the registration route and the redirect domains.
 - Photos from a phone are 3–8 MB: the server must accept 10 MB uploads (`upload_max_filesize`,
   `post_max_size` in PHP, `client_max_body_size` in nginx), otherwise the upload fails before the kit.
 - Site tools go into a subclass: `protected array $tools = [...PagesServer::TOOLS, OwnTool::class]`.
