@@ -254,6 +254,26 @@ test('the application throws only its own exceptions', function (): void {
 });
 
 /*
+ * HTTPS даёт хостинг и правильный APP_URL: nginx передаёт PHP схему запроса. forceScheme и forceHttps
+ * только рисуют ссылки с https, когда приложение видит http, — прячут неверную настройку прокси и
+ * ломают проверку подписанных ссылок.
+ */
+test('the application never forces the url scheme', function (): void {
+    $forcedScheme = '/(URL::|->)force(Scheme|Https)\s*\(/';
+    $root = dirname(__DIR__, 2);
+
+    $violations = collect(Finder::create()->files()->name('*.php')->in([$root . '/app', $root . '/bootstrap'])->exclude('cache'))
+        ->flatMap(fn (SplFileInfo $file): array => collect(preg_grep($forcedScheme, file($file->getPathname()) ?: []))
+            ->keys()
+            ->map(fn (int $line): string => $file->getRelativePathname() . ':' . ($line + 1))
+            ->all())
+        ->values()
+        ->all();
+
+    expect($violations)->toBeEmpty();
+});
+
+/*
  * Свойства конструктора DTO с атрибутами валидации разделяются пустой строкой: сплошной список
  * атрибутов и свойств читается как каша. Pint пустые строки в списке аргументов не проверяет.
  */

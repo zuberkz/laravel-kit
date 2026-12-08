@@ -31,7 +31,14 @@ paths:
   ISPmanager (on for every site, `isp-create-site` turns it on). The application never sends it —
   a second header from the code only duplicates the panel's. A `Content-Security-Policy` once the list of third-party scripts (analytics,
   maps, widgets) is known — start in `Report-Only`.
-- HTTPS only: `URL::forceHttps()` in production, secure session cookies (`SESSION_SECURE_COOKIE`).
+- HTTPS comes from the hosting and a correct `APP_URL` (`https://…`): ISPmanager's nginx redirects
+  HTTP to HTTPS and passes `HTTPS=on` to PHP-FPM, the studio's Docker nginx does the same locally
+  behind OrbStack, so Laravel sees the real scheme. **Never `URL::forceScheme('https')` or
+  `URL::forceHttps()`** — in a provider, a middleware or anywhere else (`KitArchTest` checks it):
+  it only paints links as https while the request stays http, which hides a broken proxy setup
+  and breaks signed URLs. Behind another proxy or a load balancer — `$middleware->trustProxies(at:
+  [...])` in `bootstrap/app.php` with its exact addresses, never `'*'`: then any client can forge
+  `X-Forwarded-*`. Secure session cookies — `SESSION_SECURE_COOKIE=true` in production.
 
 ## Output and input
 - HTML from the admin panel or an import is rendered only through a sanitizer
