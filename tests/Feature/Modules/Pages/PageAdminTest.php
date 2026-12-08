@@ -9,6 +9,7 @@ use Livewire\Livewire;
 use Zuber\Kit\Modules\Pages\Actions\SavePageAction;
 use Zuber\Kit\Modules\Pages\Data\PageData;
 use Zuber\Kit\Modules\Pages\Enums\PageStatusEnum;
+use Zuber\Kit\Modules\Pages\Filament\Forms\Fields\BlockImageUpload;
 use Zuber\Kit\Modules\Pages\Filament\Resources\Pages\Pages\CreatePage;
 use Zuber\Kit\Modules\Pages\Filament\Resources\Pages\Pages\EditPage;
 use Zuber\Kit\Modules\Pages\Filament\Resources\Pages\Pages\ListPages;
@@ -107,6 +108,12 @@ it('does not delete a shared block that pages use', function (): void {
     Livewire::test(ListSharedBlocks::class)
         ->assertActionHidden(TestAction::make('delete')->table($used))
         ->assertActionVisible(TestAction::make('delete')->table($free));
+});
+
+it('accepts only raster images for a block, never SVG', function (): void {
+    expect(BlockImageUpload::make()->getAcceptedFileTypes())
+        ->toBe(['image/webp', 'image/jpeg', 'image/png'])
+        ->not->toContain('image/svg+xml');
 });
 
 it('deletes an image removed from the page unless another page still uses it', function (): void {

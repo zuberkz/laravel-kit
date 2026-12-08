@@ -18,6 +18,10 @@ paths:
 - Login, password reset and registration are rate limited per email and per IP.
 - Uploaded files are validated by MIME type and size, stored under generated names outside
   `public/` unless they are meant to be public, and never executed.
+- **SVG is never accepted as an upload** (images of blocks, avatars, attachments): it is an XML
+  document that can carry scripts, and a file on the site's own domain opened by a direct link
+  runs them with the session of whoever opened it. Uploads take WebP, JPEG, PNG; an SVG logo or
+  icon goes into the repository (`resources/`), reviewed like code.
 
 ## Headers and transport
 - Security headers come from the kit on every response (a global middleware):
