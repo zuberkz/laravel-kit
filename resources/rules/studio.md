@@ -17,11 +17,19 @@ deploy — read the failing step, fix the code, push again. Never weaken a check
 the Larastan level to get green, and never add a `@phpstan-ignore` or a baseline: fix the code.
 Pint only on the files you changed: `vendor/bin/pint <files>`.
 
-**Start every task with `composer audit`** in the container. New advisories appear daily, and
-`composer audit` stops the deploy even when the change itself is unrelated. If it finds anything,
-update the affected packages first (`composer update <vendor>/* -W`), run the tests and commit it
-separately as `fix(deps): …` before the task's own commits — otherwise the task's push is not
-deployed.
+**Start every feature with a dependency update**, before the first line of the feature:
+
+1. `composer update -W` in the container and `npm update` (when the site has `package.json`):
+   versions move within the constraints of `composer.json` and `package.json`, major versions are
+   a separate task. The kit comes along and republishes its rules, arch tests and `pint.json`.
+2. `composer audit` and `npm audit --omit=dev --audit-level=high` — new advisories appear daily,
+   and either one stops the deploy even when the change itself is unrelated. An advisory the update
+   did not fix → `composer update <vendor>/* -W` / `npm audit fix --package-lock-only`.
+3. The checks — Pint, Larastan, Pest, `npm run build`. A package that breaks them: fix the code for
+   the new version, or hold the package back in `composer.json` with the reason in the commit body.
+4. A separate commit before the feature's own commits: `chore(deps): обновить зависимости`
+   (`fix(deps): …` when it closes an advisory). A broken update mixed into a feature commit cannot
+   be reverted without the feature.
 
 ## Laravel Boost (MCP)
 
