@@ -5,33 +5,40 @@
 # Шаги — composite actions в .github/actions (build, checks, upload, finish), один job: каждый job заново
 # поднимает машину и округляет минуты. Actions подключаются по полному адресу @main — относительный путь
 # внутри reusable workflow указывал бы на репозиторий проекта.
+# Второй сайт того же репозитория (боевой рядом со стендом) — вход environment: настройки сайта берутся из
+# переменных и секретов окружения GitHub. Контекст vars вызывающего workflow видит только переменные репозитория,
+# поэтому пустые входы читаются здесь из vars — в job с окружением это переменные окружения.
 name: "🚀 Deploy (reusable)"
 
 on:
     workflow_call:
         inputs:
+            environment:
+                description: Окружение GitHub с настройками сайта (например production); пусто — настройки репозитория
+                type: string
+                default: ''
             app-dir:
-                description: Каталог сайта на сервере (vars.APP_DIR)
+                description: Каталог сайта на сервере; пусто — vars.APP_DIR
                 type: string
-                required: true
+                default: ''
             php:
-                description: Путь к php нужной версии на сервере (vars.PHP)
+                description: Путь к php нужной версии на сервере; пусто — vars.PHP
                 type: string
-                required: true
+                default: ''
             deploy-branch:
-                description: Ветка, в которую коммитится composer.lock, если его нет (vars.DEPLOY_BRANCH); пусто — ветка запуска
+                description: Ветка, в которую коммитится composer.lock, если его нет; пусто — vars.DEPLOY_BRANCH, затем ветка запуска
                 type: string
                 default: ''
             auto-migrate:
-                description: Выполнять migrate --force на сервере (vars.AUTO_MIGRATE)
+                description: Выполнять migrate --force на сервере; пусто — vars.AUTO_MIGRATE, затем true
                 type: string
-                default: 'true'
+                default: ''
             deploy-env:
                 description: staging — проверки кода пропускаются (их гоняют локально), иначе обязательны (vars.DEPLOY_ENV)
                 type: string
                 default: production
             rsync-exclude:
-                description: Каталоги, которые живут только на сервере, через пробел — rsync их не удаляет (vars.RSYNC_EXCLUDE)
+                description: Каталоги, которые живут только на сервере, через пробел — rsync их не удаляет; пусто — vars.RSYNC_EXCLUDE
                 type: string
                 default: ''
             php-version:
@@ -50,20 +57,24 @@ on:
                 description: Команды перед тестами, после key:generate — например php artisan passport:keys
                 type: string
                 default: ''
+        # Не обязательны: с environment их дают секреты окружения (вызов с secrets: inherit), а их вызывающий
+        # workflow не видит. Секрет окружения заменяет одноимённый секрет, переданный вызовом
         secrets:
             SSH_HOST:
-                required: true
+                required: false
             SSH_USER:
-                required: true
+                required: false
             SSH_PORT:
-                required: true
+                required: false
             DEPLOY_KEY:
-                required: true
+                required: false
 
 jobs:
     deploy:
         runs-on: ubuntu-latest
         timeout-minutes: 20
+        # Пустое имя — job без окружения, как раньше
+        environment: ${{ inputs.environment }}
 
         # Тесты на движке прода, когда код использует его возможности (правило testing.md).
         # Сервис с пустым image не запускается: поднимается только выбранная БД
@@ -97,6 +108,24 @@ jobs:
                     --health-retries 30
 
         steps:
+            # Без каталога сайта rsync --delete ушёл бы не туда: останавливаемся до сборки
+            -   name: Check site settings
+                env:
+                    APP_DIR: ${{ inputs.app-dir || vars.APP_DIR }}
+                    PHP_BIN: ${{ inputs.php || vars.PHP }}
+                    SSH_HOST: ${{ secrets.SSH_HOST }}
+                    DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+                run: |
+                    missing=""
+                    [ -n "$APP_DIR" ] || missing="$missing APP_DIR"
+                    [ -n "$PHP_BIN" ] || missing="$missing PHP"
+                    [ -n "$SSH_HOST" ] || missing="$missing SSH_HOST"
+                    [ -n "$DEPLOY_KEY" ] || missing="$missing DEPLOY_KEY"
+                    if [ -n "$missing" ]; then
+                        echo "::error::Not set:$missing — variables and secrets of the ${{ inputs.environment || 'repository' }} (isp-setup-deploy writes them)"
+                        exit 1
+                    fi
+
             -   uses: actions/checkout@v5
 
             -   uses: zuberkz/laravel-kit/.github/actions/build@main
@@ -104,7 +133,7 @@ jobs:
                     php-version: ${{ inputs.php-version }}
                     php-extensions: ${{ inputs.php-extensions }}
                     database: ${{ inputs.database }}
-                    deploy-branch: ${{ inputs.deploy-branch || github.ref_name }}
+                    deploy-branch: ${{ inputs.deploy-branch || vars.DEPLOY_BRANCH || github.ref_name }}
 
             -   uses: zuberkz/laravel-kit/.github/actions/checks@main
                 if: inputs.deploy-env != 'staging'
@@ -118,8 +147,8 @@ jobs:
                     ssh-user: ${{ secrets.SSH_USER }}
                     ssh-port: ${{ secrets.SSH_PORT }}
                     deploy-key: ${{ secrets.DEPLOY_KEY }}
-                    app-dir: ${{ inputs.app-dir }}
-                    rsync-exclude: ${{ inputs.rsync-exclude }}
+                    app-dir: ${{ inputs.app-dir || vars.APP_DIR }}
+                    rsync-exclude: ${{ inputs.rsync-exclude || vars.RSYNC_EXCLUDE }}
 
             -   uses: zuberkz/laravel-kit/.github/actions/finish@main
                 if: hashFiles('artisan') != ''
@@ -128,6 +157,6 @@ jobs:
                     ssh-user: ${{ secrets.SSH_USER }}
                     ssh-port: ${{ secrets.SSH_PORT }}
                     deploy-key: ${{ secrets.DEPLOY_KEY }}
-                    app-dir: ${{ inputs.app-dir }}
-                    php: ${{ inputs.php }}
-                    auto-migrate: ${{ inputs.auto-migrate }}
+                    app-dir: ${{ inputs.app-dir || vars.APP_DIR }}
+                    php: ${{ inputs.php || vars.PHP }}
+                    auto-migrate: ${{ inputs.auto-migrate || vars.AUTO_MIGRATE || 'true' }}

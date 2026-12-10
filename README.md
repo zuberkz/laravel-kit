@@ -149,6 +149,31 @@ jobs:
             DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
 ```
 
+### Два сайта из одного репозитория
+
+Стенд и боевой сайт: стенд берёт переменные и секреты репозитория (как выше, push в `main`), боевой —
+окружения GitHub (`isp-setup-deploy … environment=production` пишет их туда, не трогая стенд). В
+`deploy.yml` проекта — второй job по тегу `v*` или ручному запуску:
+
+```yaml
+    release:
+        if: github.ref_type == 'tag' || inputs.target == 'production'
+        concurrency:
+            group: deploy-production
+            cancel-in-progress: false
+        uses: zuberkz/laravel-kit/.github/workflows/deploy.yml@main
+        with:
+            environment: production
+            deploy-env: production
+            php-version: '8.5'
+        secrets: inherit
+```
+
+`app-dir`, `php` и остальное job не передаёт: контекст `vars` вызывающего workflow видит только переменные
+репозитория (стенда). Пустые входы общий workflow читает из `vars` сам — в job с окружением это переменные
+окружения; секреты окружения заменяют одноимённые секреты репозитория. Concurrency — у каждого job своя
+группа, чтобы деплои стенда и боевого сайта не ждали друг друга (общая группа уровня workflow убирается).
+
 Сам общий workflow короткий, шаги — composite actions в `.github/actions`: `build` (PHP, composer и npm,
 сборка фронта), `checks` (audit, Pint, Larastan, тесты), `upload` (composer без dev и rsync), `finish`
 (artisan на сервере). Всё идёт одним job: каждый job заново поднимает машину и округляет минуты.
