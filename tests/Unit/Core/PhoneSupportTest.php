@@ -17,3 +17,19 @@ it('formats a stored number for the screen', function (): void {
         ->and(PhoneSupport::format('не номер'))->toBe('не номер')
         ->and(PhoneSupport::format(null))->toBeNull();
 });
+
+it('writes numbers without brackets when the project turns them off', function (): void {
+    config(['kit.phone.brackets' => false]);
+
+    expect(PhoneSupport::format('+77071122536'))->toBe('+7 707 112-25-36')
+        ->and(PhoneSupport::mask())->toBe('+7 999 999-99-99')
+        ->and(PhoneSupport::placeholder())->toBe('+7 ___ ___-__-__')
+        ->and(preg_match(PhoneSupport::pattern(), '+7 707 112-25-36'))->toBe(1)
+        ->and(preg_match(PhoneSupport::pattern(), '+7 112-25-36'))->toBe(0);
+});
+
+it('keeps the brackets by default', function (): void {
+    expect(PhoneSupport::mask())->toBe('+7 (999) 999-99-99')
+        ->and(preg_match(PhoneSupport::pattern(), '+7 (707) 112-25-36'))->toBe(1)
+        ->and(preg_match(PhoneSupport::pattern(), '+7 707 112-25-36'))->toBe(0);
+});

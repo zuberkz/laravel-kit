@@ -21,6 +21,12 @@ return [
         'permissions_policy' => 'camera=(self), microphone=(self), geolocation=(self), payment=(self), usb=()',
     ],
 
+    // Телефоны +7 на экране и в маске поля: brackets — +7 (707) 123-45-67, без них — +7 707 123-45-67.
+    // Код оператора есть всегда: номер без всех 10 цифр после +7 поле не пропускает
+    'phone' => [
+        'brackets' => true,
+    ],
+
     // Публичные формы: заполненная быстрее этого форма — бот
     'spam' => [
         'min_seconds' => 3,
