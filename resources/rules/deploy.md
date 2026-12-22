@@ -41,6 +41,15 @@ paths:
 - Migrations run automatically; data operations do not — they are commands run by hand
   (rule `commands.md`), mentioned in the commit body or the task report.
 
+## Vulnerable dependencies
+- `.github/workflows/update-deps.yml` calls the kit's reusable workflow every night: it audits the
+  lock files, updates only the vulnerable packages, runs the same build and checks as the deploy and
+  opens a PR from `deps/security` (or commits to `main` and deploys when the repository variable
+  `DEPS_MODE` is `push`). Its `php-extensions`, `database` and `test-setup` match `deploy.yml`:
+  change them in both files.
+- A red run means the update needs a code fix or a major version: do it by hand. Never commit to
+  `deps/security`, the workflow overwrites it.
+
 ## Configuration
 - `.env.example` lists every key the code reads, with a safe default or an empty value and a
   comment; a new config key goes there in the same commit.

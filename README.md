@@ -188,6 +188,50 @@ jobs:
 в `deploy.yml` только совместимые; новый обязательный вход или другое поведение — новый файл
 `deploy-v2.yml`, проекты переходят на него по одному.
 
+## Обновление уязвимых зависимостей
+
+Каждую ночь общий workflow `update-deps.yml` проверяет `composer.lock` и `package-lock.json`. Уязвимостей нет —
+на этом всё. Есть — обновляет только уязвимые пакеты в рамках версий `composer.json` и `package.json`, прогоняет те
+же сборку и проверки, что перед деплоем, и открывает PR. Проверки красные или нужна мажорная версия — запуск
+падает, `main` не меняется.
+
+`.github/workflows/update-deps.yml` проекта (в сайтах из стартера уже есть):
+
+```yaml
+name: "🔒 Update dependencies"
+
+on:
+    schedule:
+        # 03:23 по Алматы (UTC+5)
+        -   cron: '23 22 * * *'
+    workflow_dispatch:
+
+concurrency:
+    group: update-deps
+    cancel-in-progress: false
+
+permissions:
+    contents: write
+    pull-requests: write
+    actions: write
+
+jobs:
+    update:
+        uses: zuberkz/laravel-kit/.github/workflows/update-deps.yml@main
+        with:
+            mode: ${{ vars.DEPS_MODE || 'pr' }}
+            # Значения ниже — те же, что в deploy.yml
+            php-version: '8.5'
+            database: sqlite
+            test-setup: php artisan passport:keys
+```
+
+- `mode: pr` — слияние PR запускает деплой как обычный push. В репозитории нужно включить Settings → Actions →
+  General → «Allow GitHub Actions to create and approve pull requests».
+- `mode: push` — коммит сразу в `main` и запуск `deploy.yml` (у него должен быть `workflow_dispatch`). Режим
+  переключает переменная репозитория `DEPS_MODE`, без правки файла.
+- `php-extensions`, `database` и `test-setup` — те же, что в `deploy.yml`.
+
 ## Версии
 
 Semver по тегам `vX.Y.Z`. Новое arch-правило или правило Pint может сделать проект красным, а

@@ -1,0 +1,231 @@
+# Общее обновление уязвимых зависимостей: аудит → обновление только уязвимых пакетов → проверки деплоя → PR или коммит.
+# Проект вызывает его по расписанию из своего .github/workflows/update-deps.yml (пример — README пакета).
+# Уязвимостей нет — работа заканчивается на аудите lock-файлов, без установки пакетов.
+# Два job: код свежих пакетов выполняется с токеном только на чтение, право записи есть лишь у publish,
+# который применяет готовый патч и чужой код не запускает.
+name: "🔒 Update dependencies (reusable)"
+
+on:
+    workflow_call:
+        inputs:
+            mode:
+                description: pr — открыть PR, push — коммит сразу в ветку запуска и деплой
+                type: string
+                default: pr
+            deploy-workflow:
+                description: Файл деплоя, который запускается после push; нет такого файла — деплоя нет
+                type: string
+                default: deploy.yml
+            php-version:
+                description: Версия PHP в Actions — та же, что на сервере
+                type: string
+                default: '8.5'
+            php-extensions:
+                description: Дополнительные расширения PHP, через запятую — как в deploy.yml
+                type: string
+                default: ''
+            database:
+                description: БД для тестов — sqlite, mariadb или pgsql — как в deploy.yml
+                type: string
+                default: sqlite
+            test-setup:
+                description: Команды перед тестами — как в deploy.yml
+                type: string
+                default: ''
+
+env:
+    UPDATE_BRANCH: deps/security
+
+jobs:
+    update:
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        permissions:
+            contents: read
+            pull-requests: read
+        outputs:
+            found: ${{ steps.audit.outputs.found }}
+
+        # Те же БД, что в deploy.yml: сервис с пустым image не запускается
+        services:
+            mariadb:
+                image: ${{ inputs.database == 'mariadb' && 'mariadb:11' || '' }}
+                env:
+                    MARIADB_DATABASE: testing
+                    MARIADB_USER: testing
+                    MARIADB_PASSWORD: secret
+                    MARIADB_RANDOM_ROOT_PASSWORD: 'yes'
+                ports:
+                    - 3306:3306
+                options: >-
+                    --health-cmd "healthcheck.sh --connect --innodb_initialized"
+                    --health-interval 5s
+                    --health-timeout 3s
+                    --health-retries 30
+            postgres:
+                image: ${{ inputs.database == 'pgsql' && 'postgres:17-alpine' || '' }}
+                env:
+                    POSTGRES_DB: testing
+                    POSTGRES_USER: testing
+                    POSTGRES_PASSWORD: secret
+                ports:
+                    - 5432:5432
+                options: >-
+                    --health-cmd "pg_isready -U testing -d testing"
+                    --health-interval 5s
+                    --health-timeout 3s
+                    --health-retries 30
+
+        steps:
+            -   name: Check mode
+                env:
+                    MODE: ${{ inputs.mode }}
+                run: |
+                    case "$MODE" in
+                        pr|push) ;;
+                        *) echo "::error::mode: $MODE — нужно pr или push"; exit 1 ;;
+                    esac
+
+            -   uses: actions/checkout@v5
+
+            -   name: Open pull request
+                id: pr
+                if: inputs.mode == 'pr'
+                env:
+                    GH_TOKEN: ${{ github.token }}
+                run: |
+                    count=$(gh pr list --head "$UPDATE_BRANCH" --state open --json number --jq length)
+                    if [ "$count" != "0" ]; then echo "branch=$UPDATE_BRANCH" >> "$GITHUB_OUTPUT"; fi
+
+            -   uses: zuberkz/laravel-kit/.github/actions/audit@main
+                id: audit
+                with:
+                    branch: ${{ steps.pr.outputs.branch }}
+
+            # Дальше выполняется код пакетов: токен из настроек git ему не нужен
+            -   name: Drop git credentials
+                if: steps.audit.outputs.found == 'true'
+                run: git config --local --unset-all http.https://github.com/.extraheader || true
+
+            -   name: Set up PHP
+                if: steps.audit.outputs.found == 'true' && hashFiles('composer.json') != ''
+                uses: shivammathur/setup-php@v2
+                with:
+                    php-version: ${{ inputs.php-version }}
+                    extensions: ${{ inputs.database == 'pgsql' && format('pdo_pgsql, {0}', inputs.php-extensions) || inputs.php-extensions }}
+                    tools: composer
+
+            # Только уязвимые пакеты и их зависимости, в рамках версий composer.json и package.json
+            -   name: Update vulnerable packages
+                if: steps.audit.outputs.found == 'true'
+                env:
+                    AUDIT_DIR: ${{ steps.audit.outputs.dir }}
+                run: |
+                    if [ -s "$AUDIT_DIR/composer.txt" ]; then
+                        mapfile -t packages < "$AUDIT_DIR/composer.txt"
+                        composer update "${packages[@]}" -W --no-interaction --prefer-dist --no-progress
+                    fi
+                    if [ -s "$AUDIT_DIR/npm.txt" ]; then
+                        # Код 1 — осталось то, что без мажорной версии не исправить: это поймает аудит в сборке
+                        npm audit fix --package-lock-only --ignore-scripts || true
+                    fi
+
+                    # Патч — до сборки и тестов: их файлы в коммит не попадают
+                    git add -A
+                    if git diff --cached --quiet; then
+                        echo "::error::Обновить в рамках версий composer.json и package.json нечего — нужна мажорная версия, вручную"
+                        exit 1
+                    fi
+                    mkdir -p "$RUNNER_TEMP/update"
+                    git diff --cached --binary > "$RUNNER_TEMP/update/update.patch"
+                    cat "$AUDIT_DIR/composer.txt" "$AUDIT_DIR/npm.txt" | sort -u | sed 's/^/- /' > "$RUNNER_TEMP/update/packages.txt"
+
+            # Те же сборка и проверки, что перед деплоем: оставшаяся уязвимость или красный тест — обновления нет
+            -   uses: zuberkz/laravel-kit/.github/actions/build@main
+                if: steps.audit.outputs.found == 'true'
+                with:
+                    php-version: ${{ inputs.php-version }}
+                    php-extensions: ${{ inputs.php-extensions }}
+                    database: ${{ inputs.database }}
+                    deploy-branch: ${{ github.ref_name }}
+
+            -   uses: zuberkz/laravel-kit/.github/actions/checks@main
+                if: steps.audit.outputs.found == 'true'
+                with:
+                    database: ${{ inputs.database }}
+                    test-setup: ${{ inputs.test-setup }}
+
+            -   uses: actions/upload-artifact@v4
+                if: steps.audit.outputs.found == 'true'
+                with:
+                    name: dependency-update
+                    path: ${{ runner.temp }}/update
+                    retention-days: 1
+
+    publish:
+        needs: update
+        if: needs.update.outputs.found == 'true'
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions:
+            contents: write
+            pull-requests: write
+            actions: write
+
+        steps:
+            -   uses: actions/checkout@v5
+
+            -   uses: actions/download-artifact@v4
+                with:
+                    name: dependency-update
+                    path: ${{ runner.temp }}/update
+
+            -   name: Commit
+                run: |
+                    git apply --index "$RUNNER_TEMP/update/update.patch"
+                    git config user.name "github-actions[bot]"
+                    git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+                    {
+                        echo "fix(deps): закрыть уязвимости в зависимостях"
+                        echo
+                        cat "$RUNNER_TEMP/update/packages.txt"
+                    } > "$RUNNER_TEMP/message.txt"
+                    git commit -F "$RUNNER_TEMP/message.txt"
+
+            # Ветку за время проверок обновили — push отклонится, следующий запуск начнёт со свежего коммита.
+            # Push с токеном Actions другие workflow не запускает, поэтому деплой вызываем явно
+            -   name: Push and deploy
+                if: inputs.mode == 'push'
+                env:
+                    GH_TOKEN: ${{ github.token }}
+                    BRANCH: ${{ github.ref_name }}
+                    DEPLOY: ${{ inputs.deploy-workflow }}
+                run: |
+                    git push origin "HEAD:refs/heads/$BRANCH"
+                    if [ -n "$DEPLOY" ] && [ -f ".github/workflows/$DEPLOY" ]; then
+                        gh workflow run "$DEPLOY" --ref "$BRANCH"
+                    fi
+
+            # Ветка служебная, её пишет только этот workflow: force обновляет уже открытый PR
+            -   name: Open or update pull request
+                if: inputs.mode == 'pr'
+                env:
+                    GH_TOKEN: ${{ github.token }}
+                    BRANCH: ${{ github.ref_name }}
+                run: |
+                    git push --force origin "HEAD:refs/heads/$UPDATE_BRANCH"
+                    {
+                        echo "Обновлены уязвимые пакеты:"
+                        echo
+                        cat "$RUNNER_TEMP/update/packages.txt"
+                        echo
+                        echo "Аудит, сборка фронта и проверки кода пройдены: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+                        echo
+                        echo "Слияние запускает деплой, если он у проекта настроен."
+                    } > "$RUNNER_TEMP/body.md"
+                    if [ "$(gh pr list --head "$UPDATE_BRANCH" --state open --json number --jq length)" = "0" ]; then
+                        gh pr create --base "$BRANCH" --head "$UPDATE_BRANCH" \
+                            --title "fix(deps): закрыть уязвимости в зависимостях" --body-file "$RUNNER_TEMP/body.md"
+                    else
+                        gh pr edit "$UPDATE_BRANCH" --body-file "$RUNNER_TEMP/body.md"
+                    fi

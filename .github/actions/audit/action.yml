@@ -1,0 +1,57 @@
+# Поиск уязвимых пакетов по lock-файлам, без установки зависимостей.
+# Часть общего обновления (.github/workflows/update-deps.yml); в проекте отдельно не вызывается.
+name: Audit
+description: Уязвимые пакеты composer и npm по lock-файлам
+
+inputs:
+    branch:
+        description: Ветка открытого PR с обновлением; она на основе текущего коммита и уже чистая — обновлять нечего
+        default: ''
+
+outputs:
+    found:
+        description: true — есть что обновлять
+        value: ${{ steps.audit.outputs.found }}
+    dir:
+        description: Каталог со списками composer.txt и npm.txt
+        value: ${{ steps.audit.outputs.dir }}
+
+runs:
+    using: composite
+    steps:
+        -   name: Audit lock files
+            id: audit
+            shell: bash
+            env:
+                BRANCH: ${{ inputs.branch }}
+                SCRIPT: ${{ github.action_path }}/audit.sh
+            run: |
+                dir="$RUNNER_TEMP/audit"
+                echo "dir=$dir" >> "$GITHUB_OUTPUT"
+                bash "$SCRIPT" . "$dir"
+
+                if [ ! -s "$dir/composer.txt" ] && [ ! -s "$dir/npm.txt" ]; then
+                    echo "::notice::Уязвимостей нет"
+                    echo "found=false" >> "$GITHUB_OUTPUT"
+                    exit 0
+                fi
+
+                # PR уже ждёт слияния: повторять проверки каждую ночь незачем, пока main прежний, а ветка PR чистая
+                if [ -n "$BRANCH" ] && git fetch --no-tags --depth=2 origin "$BRANCH" 2>/dev/null \
+                    && [ "$(git rev-parse FETCH_HEAD^)" = "$(git rev-parse HEAD)" ]; then
+                    pending=$(mktemp -d)
+                    for file in composer.json composer.lock package.json package-lock.json; do
+                        if git cat-file -e "FETCH_HEAD:$file" 2>/dev/null; then
+                            git show "FETCH_HEAD:$file" > "$pending/$file"
+                        fi
+                    done
+                    bash "$SCRIPT" "$pending" "$pending/audit"
+                    if [ ! -s "$pending/audit/composer.txt" ] && [ ! -s "$pending/audit/npm.txt" ]; then
+                        echo "::notice::Обновление уже ждёт слияния в открытом PR"
+                        echo "found=false" >> "$GITHUB_OUTPUT"
+                        exit 0
+                    fi
+                fi
+
+                echo "::warning::Уязвимые пакеты: $(cat "$dir/composer.txt" "$dir/npm.txt" | paste -sd ' ' -)"
+                echo "found=true" >> "$GITHUB_OUTPUT"
